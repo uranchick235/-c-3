@@ -42,8 +42,8 @@ jobs:
                   applicationId 'com.example.power'
                   minSdk 23
                   targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
+                  versionCode 2
+                  versionName '1.1'
               }
           }
           EOF
@@ -70,38 +70,56 @@ jobs:
 
           import android.app.Activity;
           import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.media.AudioAttributes;
+          import android.media.AudioFormat;
+          import android.media.AudioTrack;
           import android.os.Bundle;
           import android.os.Handler;
           import android.os.Looper;
           import android.view.Gravity;
           import android.view.HapticFeedbackConstants;
           import android.view.MotionEvent;
+          import android.view.View;
+          import android.widget.LinearLayout;
           import android.widget.TextView;
           import java.util.Random;
 
           public class MainActivity extends Activity {
-              private static final String IDLE = "ЗАТИСНИ\nДЛЯ ВИМІРЮВАННЯ";
+              private static final int MAX = 9999;
+              private static final int RATE = 22050;
+              private static final int IDLE_COLOR = Color.rgb(40, 110, 230);
+              private static final int PRESSED_COLOR = Color.rgb(230, 40, 40);
+
               private final Handler handler = new Handler(Looper.getMainLooper());
               private final Random random = new Random();
-              private TextView text;
+              private TextView value;
+              private TextView button;
+              private GradientDrawable buttonBg;
               private int power = 0;
               private int tick = 0;
+
+              private volatile boolean soundOn = false;
+              private volatile int soundPower = 0;
+              private volatile int soundGen = 0;
 
               private final Runnable measure = new Runnable() {
                   @Override
                   public void run() {
                       tick++;
-                      if (power < 9999) {
-                          power += tick * 3 + random.nextInt(40);
-                          text.setTextColor(power < 4000 ? Color.GREEN : Color.YELLOW);
-                          text.setText("ПОТУЖНІСТЬ\n" + Math.min(power, 9999));
+                      if (power < MAX) {
+                          power = Math.min(MAX, power + tick * 3 + random.nextInt(40));
+                          value.setTextColor(power < 4000 ? Color.GREEN : Color.YELLOW);
+                          value.setText(power + " Вт");
                       } else {
-                          text.setTextColor(tick % 2 == 0 ? Color.RED : Color.WHITE);
-                          text.setText("ЗАШКАЛЮЄ!!!");
-                          text.setTranslationX(random.nextInt(61) - 30);
-                          text.setTranslationY(random.nextInt(61) - 30);
-                          text.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                          value.setTextColor(tick % 2 == 0 ? Color.RED : Color.WHITE);
+                          value.setText("ЗАШКАЛЮЄ!!!");
+                          value.setTranslationX(random.nextInt(41) - 20);
+                          value.setTranslationY(random.nextInt(41) - 20);
+                          button.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                       }
+                      soundPower = power;
                       handler.postDelayed(this, 60);
                   }
               };
@@ -109,48 +127,50 @@ jobs:
               @Override
               protected void onCreate(Bundle state) {
                   super.onCreate(state);
-                  text = new TextView(this);
-                  text.setGravity(Gravity.CENTER);
-                  text.setTextSize(34);
-                  text.setBackgroundColor(Color.BLACK);
-                  reset();
-                  text.setOnTouchListener((view, event) -> {
+
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(Color.BLACK);
+                  root.setPadding(dp(24), dp(56), dp(24), dp(56));
+
+                  TextView label = new TextView(this);
+                  label.setText("ПОТУЖНІСТЬ");
+                  label.setTextColor(Color.GRAY);
+                  label.setTextSize(18);
+                  label.setGravity(Gravity.CENTER);
+                  root.addView(label, new LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT));
+
+                  value = new TextView(this);
+                  value.setTextSize(52);
+                  value.setTypeface(Typeface.DEFAULT_BOLD);
+                  value.setGravity(Gravity.CENTER);
+                  root.addView(value, new LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT));
+
+                  View spacer = new View(this);
+                  root.addView(spacer, new LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+                  buttonBg = new GradientDrawable();
+                  buttonBg.setCornerRadius(dp(24));
+
+                  button = new TextView(this);
+                  button.setTextColor(Color.WHITE);
+                  button.setTextSize(26);
+                  button.setTypeface(Typeface.DEFAULT_BOLD);
+                  button.setGravity(Gravity.CENTER);
+                  button.setBackground(buttonBg);
+                  root.addView(button, new LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT, dp(170)));
+
+                  showIdle();
+
+                  button.setOnTouchListener((v, event) -> {
                       int action = event.getActionMasked();
                       if (action == MotionEvent.ACTION_DOWN) {
-                          reset();
-                          handler.post(measure);
-                      } else if (action == MotionEvent.ACTION_UP
-                              || action == MotionEvent.ACTION_CANCEL) {
-                          reset();
-                      }
-                      return true;
-                  });
-                  setContentView(text);
-              }
-
-              private void reset() {
-                  handler.removeCallbacks(measure);
-                  power = 0;
-                  tick = 0;
-                  text.setTranslationX(0);
-                  text.setTranslationY(0);
-                  text.setTextColor(Color.WHITE);
-                  text.setText(IDLE);
-              }
-
-              @Override
-              protected void onPause() {
-                  super.onPause();
-                  reset();
-              }
-          }
-          EOF
-
-      - name: Build
-        run: gradle assembleDebug --no-daemon
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PowerMeter-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+                          showIdle();
+                          showPressed();
+                          power = 0;
