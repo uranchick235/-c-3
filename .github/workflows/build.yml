@@ -44,8 +44,8 @@ jobs:
                   applicationId 'com.example.power'
                   minSdk 23
                   targetSdk 34
-                  versionCode 5
-                  versionName '1.4'
+                  versionCode 6
+                  versionName '1.5'
               }
           }
           EOF
@@ -407,22 +407,34 @@ jobs:
                       short[] buf = new short[550];
                       Random rnd = new Random();
                       int clickPos = -1;
+                      double clickAmp = 1;
+                      double clickFreq = 3000;
+                      double clickDecay = 6;
                       while (soundOn && gen == soundGen) {
-                          int p = Math.min(soundPower, MAX);
-                          double rate = 4 + 220.0 * p / MAX;
+                          double x = Math.min(soundPower, MAX) / (double) MAX;
+                          double rate = 3 + 320.0 * x * x + 40.0 * x;
                           double prob = rate / RATE;
                           for (int i = 0; i < buf.length; i++) {
-                              if (clickPos < 0 && rnd.nextDouble() < prob) clickPos = 0;
+                              if (clickPos < 0 && rnd.nextDouble() < prob) {
+                                  clickPos = 0;
+                                  clickAmp = 0.35 + 0.65 * rnd.nextDouble();
+                                  clickFreq = 2200 + 2800 * rnd.nextDouble();
+                                  clickDecay = 4 + 5 * rnd.nextDouble();
+                              }
                               double s = 0;
                               if (clickPos >= 0) {
-                                  double env = Math.exp(-clickPos / 7.0);
-                                  s = ((rnd.nextDouble() * 2 - 1) * 0.7
-                                          + Math.sin(2 * Math.PI * 3200 * clickPos / RATE) * 0.5)
-                                          * env;
+                                  double env = Math.exp(-clickPos / clickDecay);
+                                  double snap = (rnd.nextDouble() * 2 - 1) * 0.6
+                                          + Math.sin(2 * Math.PI * clickFreq * clickPos / RATE) * 0.6;
+                                  double thock = Math.sin(2 * Math.PI * 700 * clickPos / RATE)
+                                          * Math.exp(-clickPos / 14.0) * 0.5;
+                                  s = (snap * env + thock) * clickAmp;
                                   clickPos++;
-                                  if (clickPos > 70) clickPos = -1;
+                                  if (clickPos > 90) clickPos = -1;
                               }
-                              buf[i] = (short) (s * 28000);
+                              if (s > 1) s = 1;
+                              if (s < -1) s = -1;
+                              buf[i] = (short) (s * 30000);
                           }
                           track.write(buf, 0, buf.length);
                       }
