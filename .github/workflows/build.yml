@@ -1,0 +1,107 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Create project
+        run: |
+          mkdir -p app/src/main/java/com/example/power
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "PowerMeter"
+          include ':app'
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' }
+
+          android {
+              namespace 'com.example.power'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.example.power'
+                  minSdk 23
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:label="Потужномір">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:screenOrientation="portrait"
+                      android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/example/power/MainActivity.java <<'EOF'
+          package com.example.power;
+
+          import android.app.Activity;
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.view.Gravity;
+          import android.view.HapticFeedbackConstants;
+          import android.view.MotionEvent;
+          import android.widget.TextView;
+          import java.util.Random;
+
+          public class MainActivity extends Activity {
+              private static final String IDLE = "ЗАТИСНИ\nДЛЯ ВИМІРЮВАННЯ";
+              private final Handler handler = new Handler(Looper.getMainLooper());
+              private final Random random = new Random();
+              private TextView text;
+              private int power = 0;
+              private int tick = 0;
+
+              private final Runnable measure = new Runnable() {
+                  @Override
+                  public void run() {
+                      tick++;
+                      if (power < 9999) {
+                          power += tick * 3 + random.nextInt(40);
+                          text.setTextColor(power < 4000 ? Color.GREEN : Color.YELLOW);
+                          text.setText("ПОТУЖНІСТЬ\n" + Math.min(power, 9999));
+                      } else {
+                          text.setTextColor(tick % 2 == 0 ? Color.RED : Color.WHITE);
+                          text.setText("ЗАШКАЛЮЄ!!!");
+                          text.setTranslationX(random.nextInt(61) - 30);
+                          text.setTranslationY(random.nextInt(61) - 30);
+                          text.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                      }
+                      handler.postDelayed(this, 60);
+                  }
+              };
