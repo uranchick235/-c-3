@@ -44,8 +44,8 @@ jobs:
                   applicationId 'com.example.power'
                   minSdk 23
                   targetSdk 34
-                  versionCode 6
-                  versionName '1.5'
+                  versionCode 7
+                  versionName '1.6'
               }
           }
           EOF
@@ -111,6 +111,7 @@ jobs:
               private final Random random = new Random();
               private LinearLayout root;
               private TextView value;
+              private TextView status;
               private TextView button;
               private GradientDrawable buttonBg;
 
@@ -205,6 +206,14 @@ jobs:
                           LinearLayout.LayoutParams.MATCH_PARENT,
                           LinearLayout.LayoutParams.WRAP_CONTENT));
 
+                  status = new TextView(this);
+                  status.setTextSize(40);
+                  status.setTypeface(Typeface.DEFAULT_BOLD);
+                  status.setGravity(Gravity.CENTER);
+                  root.addView(status, new LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT));
+
                   View spacer = new View(this);
                   root.addView(spacer, new LinearLayout.LayoutParams(
                           LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -275,6 +284,22 @@ jobs:
                       value.setTextColor(power < 4000 ? Color.GREEN
                               : (power == 0 ? Color.WHITE : Color.YELLOW));
                       value.setText(power + " Вт");
+                  }
+
+                  if (exploded) {
+                      status.setTextColor(Color.RED);
+                      status.setText("💥");
+                  } else if (power >= 9000) {
+                      status.setTextColor(Color.WHITE);
+                      status.setText("💀");
+                  } else if (power >= 5000) {
+                      status.setTextColor(Color.rgb(255, 140, 0));
+                      status.setText("КРУТО");
+                  } else if (power >= 2000) {
+                      status.setTextColor(Color.GREEN);
+                      status.setText("НОРМ");
+                  } else {
+                      status.setText(" ");
                   }
               }
 
@@ -434,44 +459,4 @@ jobs:
                               }
                               if (s > 1) s = 1;
                               if (s < -1) s = -1;
-                              buf[i] = (short) (s * 30000);
-                          }
-                          track.write(buf, 0, buf.length);
-                      }
-                      track.stop();
-                      track.release();
-                  }).start();
-              }
-
-              private void stopSound() {
-                  soundOn = false;
-                  soundGen++;
-              }
-
-              @Override
-              protected void onPause() {
-                  super.onPause();
-                  stopMeasuring();
-              }
-
-              @Override
-              protected void onDestroy() {
-                  super.onDestroy();
-                  handler.removeCallbacksAndMessages(null);
-                  stopSound();
-                  if (tts != null) {
-                      tts.stop();
-                      tts.shutdown();
-                  }
-              }
-          }
-          EOF
-
-      - name: Build
-        run: gradle assembleDebug --no-daemon
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PowerMeter-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+                              buf[i] = (short)
