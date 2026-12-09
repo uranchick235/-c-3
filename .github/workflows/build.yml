@@ -105,3 +105,52 @@ jobs:
                       handler.postDelayed(this, 60);
                   }
               };
+
+              @Override
+              protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  text = new TextView(this);
+                  text.setGravity(Gravity.CENTER);
+                  text.setTextSize(34);
+                  text.setBackgroundColor(Color.BLACK);
+                  reset();
+                  text.setOnTouchListener((view, event) -> {
+                      int action = event.getActionMasked();
+                      if (action == MotionEvent.ACTION_DOWN) {
+                          reset();
+                          handler.post(measure);
+                      } else if (action == MotionEvent.ACTION_UP
+                              || action == MotionEvent.ACTION_CANCEL) {
+                          reset();
+                      }
+                      return true;
+                  });
+                  setContentView(text);
+              }
+
+              private void reset() {
+                  handler.removeCallbacks(measure);
+                  power = 0;
+                  tick = 0;
+                  text.setTranslationX(0);
+                  text.setTranslationY(0);
+                  text.setTextColor(Color.WHITE);
+                  text.setText(IDLE);
+              }
+
+              @Override
+              protected void onPause() {
+                  super.onPause();
+                  reset();
+              }
+          }
+          EOF
+
+      - name: Build
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PowerMeter-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
