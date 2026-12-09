@@ -44,8 +44,8 @@ jobs:
                   applicationId 'com.example.power'
                   minSdk 23
                   targetSdk 34
-                  versionCode 3
-                  versionName '1.2'
+                  versionCode 5
+                  versionName '1.4'
               }
           }
           EOF
@@ -98,7 +98,7 @@ jobs:
           public class MainActivity extends Activity {
               private static final int MAX = 9999;
               private static final int RATE = 22050;
-              private static final int EXPLODE_MS = 20000;
+              private static final int EXPLODE_MS = 10000;
               private static final int SPEAK_EVERY_MS = 6000;
               private static final int IDLE_COLOR = Color.rgb(40, 110, 230);
               private static final int PRESSED_COLOR = Color.rgb(230, 40, 40);
@@ -404,26 +404,25 @@ jobs:
                               .setTransferMode(AudioTrack.MODE_STREAM)
                               .build();
                       track.play();
-                      short[] buf = new short[1100];
-                      double phase = 0;
-                      int n = 0;
+                      short[] buf = new short[550];
+                      Random rnd = new Random();
+                      int clickPos = -1;
                       while (soundOn && gen == soundGen) {
-                          int p = soundPower;
-                          double freq;
-                          double amp;
-                          if (p >= MAX) {
-                              freq = (n % 2 == 0) ? 1900 : 1300;
-                              amp = 7000;
-                          } else {
-                              freq = 200 + 1600.0 * p / MAX;
-                              amp = 12000;
-                          }
-                          n++;
-                          double step = 2 * Math.PI * freq / RATE;
+                          int p = Math.min(soundPower, MAX);
+                          double rate = 4 + 220.0 * p / MAX;
+                          double prob = rate / RATE;
                           for (int i = 0; i < buf.length; i++) {
-                              buf[i] = (short) (Math.sin(phase) * amp);
-                              phase += step;
-                              if (phase > 2 * Math.PI) phase -= 2 * Math.PI;
+                              if (clickPos < 0 && rnd.nextDouble() < prob) clickPos = 0;
+                              double s = 0;
+                              if (clickPos >= 0) {
+                                  double env = Math.exp(-clickPos / 7.0);
+                                  s = ((rnd.nextDouble() * 2 - 1) * 0.7
+                                          + Math.sin(2 * Math.PI * 3200 * clickPos / RATE) * 0.5)
+                                          * env;
+                                  clickPos++;
+                                  if (clickPos > 70) clickPos = -1;
+                              }
+                              buf[i] = (short) (s * 28000);
                           }
                           track.write(buf, 0, buf.length);
                       }
