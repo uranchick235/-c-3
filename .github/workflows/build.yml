@@ -44,8 +44,8 @@ jobs:
                   applicationId 'com.example.power'
                   minSdk 23
                   targetSdk 34
-                  versionCode 7
-                  versionName '1.6'
+                  versionCode 8
+                  versionName '1.7'
               }
           }
           EOF
@@ -122,6 +122,8 @@ jobs:
               private int flashStep = 0;
               private boolean exploded = false;
               private boolean measuring = false;
+              private long lastTapUp = 0;
+              private long downAt = 0;
 
               private TextToSpeech tts;
               private boolean ttsReady = false;
@@ -239,7 +241,7 @@ jobs:
 
                   button = new TextView(this);
                   button.setTextColor(Color.WHITE);
-                  button.setTextSize(26);
+                  button.setTextSize(22);
                   button.setTypeface(Typeface.DEFAULT_BOLD);
                   button.setGravity(Gravity.CENTER);
                   button.setBackground(buttonBg);
@@ -251,17 +253,28 @@ jobs:
 
                   button.setOnTouchListener((v, event) -> {
                       int action = event.getActionMasked();
+                      long t = event.getEventTime();
                       if (action == MotionEvent.ACTION_DOWN) {
+                          downAt = t;
                           if (exploded) return true;
-                          measuring = true;
-                          tick = 0;
-                          showButtonPressed();
-                          soundPower = power;
-                          startSound();
-                          handler.post(measure);
+                          if (lastTapUp > 0 && t - lastTapUp <= 500) {
+                              lastTapUp = 0;
+                              measuring = true;
+                              tick = 0;
+                              soundPower = power;
+                              startSound();
+                              handler.post(measure);
+                          }
                       } else if (action == MotionEvent.ACTION_UP
                               || action == MotionEvent.ACTION_CANCEL) {
-                          stopMeasuring();
+                          if (measuring) {
+                              stopMeasuring();
+                              lastTapUp = 0;
+                          } else if (t - downAt < 350) {
+                              lastTapUp = t;
+                          } else {
+                              lastTapUp = 0;
+                          }
                       }
                       return true;
                   });
@@ -304,24 +317,8 @@ jobs:
               }
 
               private void showButtonIdle() {
-                  if (exploded) {
-                      buttonBg.setColor(DEAD_COLOR);
-                      button.setText("ЗГОРІВ! НАТИСНИ СКИНУТИ");
-                  } else {
-                      buttonBg.setColor(IDLE_COLOR);
-                      button.setText("ЗАТИСНИ І ТРИМАЙ");
-                  }
-                  button.setScaleX(1f);
-                  button.setScaleY(1f);
-                  button.setAlpha(1f);
-              }
-
-              private void showButtonPressed() {
-                  buttonBg.setColor(PRESSED_COLOR);
-                  button.setText("ВИМІРЮВАННЯ...");
-                  button.setScaleX(0.93f);
-                  button.setScaleY(0.93f);
-                  button.setAlpha(0.85f);
+                  buttonBg.setColor(Color.TRANSPARENT);
+                  button.setText("ПОТУЖНОВИМІРЮВАЧ");
               }
 
               private void stopMeasuring() {
