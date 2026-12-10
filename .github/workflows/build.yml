@@ -44,8 +44,8 @@ jobs:
                   applicationId 'com.example.power'
                   minSdk 23
                   targetSdk 34
-                  versionCode 11
-                  versionName '1.10'
+                  versionCode 12
+                  versionName '1.11'
               }
           }
           EOF
@@ -76,6 +76,9 @@ jobs:
           package com.example.power;
 
           import android.app.Activity;
+          import android.app.AlertDialog;
+          import android.text.InputType;
+          import android.widget.EditText;
           import android.graphics.Color;
           import android.graphics.Typeface;
           import android.graphics.drawable.GradientDrawable;
@@ -124,6 +127,54 @@ jobs:
               private boolean measuring = false;
               private long lastTapUp = 0;
               private long downAt = 0;
+              private boolean pressed = false;
+              private int tapCount = 0;
+              private int target = -1;
+              private int animGoal = 0;
+
+              private final Runnable holdStart = new Runnable() {
+                  @Override
+                  public void run() {
+                      if (pressed && !exploded && !measuring) {
+                          tapCount = 0;
+                          startMeasuring();
+                      }
+                  }
+              };
+
+              private final Runnable resolveTaps = new Runnable() {
+                  @Override
+                  public void run() {
+                      int n = tapCount;
+                      tapCount = 0;
+                      if (n == 1) {
+                          applyTarget();
+                      } else if (n >= 4) {
+                          askNumber();
+                      }
+                  }
+              };
+
+              private final Runnable animate = new Runnable() {
+                  @Override
+                  public void run() {
+                      int diff = animGoal - power;
+                      if (Math.abs(diff) <= 5) {
+                          power = animGoal;
+                          soundPower = power;
+                          render();
+                          stopSound();
+                          if (power >= MAX) speak();
+                          return;
+                      }
+                      int step = (int) (diff * 0.15);
+                      if (step == 0) step = diff > 0 ? 1 : -1;
+                      power += step;
+                      soundPower = power;
+                      render();
+                      handler.postDelayed(this, 40);
+                  }
+              };
 
               private TextToSpeech tts;
               private boolean ttsReady = false;
@@ -256,24 +307,28 @@ jobs:
                       long t = event.getEventTime();
                       if (action == MotionEvent.ACTION_DOWN) {
                           downAt = t;
+                          pressed = true;
+                          handler.removeCallbacks(resolveTaps);
                           if (exploded) return true;
-                          if (lastTapUp > 0 && t - lastTapUp <= 500) {
-                              lastTapUp = 0;
-                              measuring = true;
-                              tick = 0;
-                              soundPower = power;
-                              startSound();
-                              handler.post(measure);
+                          if (tapCount >= 1 && t - lastTapUp <= 500) {
+                              handler.postDelayed(holdStart, 250);
+                          } else {
+                              tapCount = 0;
                           }
                       } else if (action == MotionEvent.ACTION_UP
                               || action == MotionEvent.ACTION_CANCEL) {
+                          pressed = false;
+                          handler.removeCallbacks(holdStart);
                           if (measuring) {
                               stopMeasuring();
-                              lastTapUp = 0;
-                          } else if (t - downAt < 350) {
+                              tapCount = 0;
+                          } else if (!exploded && action == MotionEvent.ACTION_UP
+                                  && t - downAt < 250) {
+                              tapCount++;
                               lastTapUp = t;
+                              handler.postDelayed(resolveTaps, 500);
                           } else {
-                              lastTapUp = 0;
+                              tapCount = 0;
                           }
                       }
                       return true;
@@ -342,6 +397,10 @@ jobs:
                   measuring = false;
                   handler.removeCallbacks(measure);
                   handler.removeCallbacks(flash);
+                  handler.removeCallbacks(animate);
+                  handler.removeCallbacks(resolveTaps);
+                  handler.removeCallbacks(holdStart);
+                  tapCount = 0;
                   stopSound();
                   if (tts != null) tts.stop();
                   power = 0;
@@ -354,6 +413,48 @@ jobs:
                   value.setTranslationY(0);
                   showButtonIdle();
                   render();
+              }
+
+              private void startMeasuring() {
+                  handler.removeCallbacks(animate);
+                  measuring = true;
+                  tick = 0;
+                  soundPower = power;
+                  startSound();
+                  handler.post(measure);
+              }
+
+              private void applyTarget() {
+                  if (target < 0 || exploded || measuring) return;
+                  animGoal = Math.min(target, MAX);
+                  handler.removeCallbacks(animate);
+                  soundPower = power;
+                  startSound();
+                  handler.post(animate);
+              }
+
+              private void askNumber() {
+                  if (exploded || measuring) return;
+                  final EditText input = new EditText(this);
+                  input.setInputType(InputType.TYPE_CLASS_NUMBER);
+                  if (target >= 0) input.setText(String.valueOf(target));
+                  new AlertDialog.Builder(this)
+                          .setTitle("Число")
+                          .setView(input)
+                          .setPositiveButton("OK", (d, w) -> {
+                              String s = input.getText().toString().trim();
+                              if (s.isEmpty()) {
+                                  target = -1;
+                              } else {
+                                  try {
+                                      target = Integer.parseInt(s);
+                                  } catch (NumberFormatException e) {
+                                      target = MAX;
+                                  }
+                              }
+                          })
+                          .setNegativeButton("Скасувати", null)
+                          .show();
               }
 
               private void speak() {
@@ -480,6 +581,10 @@ jobs:
               @Override
               protected void onPause() {
                   super.onPause();
+                  handler.removeCallbacks(animate);
+                  handler.removeCallbacks(resolveTaps);
+                  handler.removeCallbacks(holdStart);
+                  tapCount = 0;
                   stopMeasuring();
               }
 
