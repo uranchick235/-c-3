@@ -44,8 +44,8 @@ jobs:
                   applicationId 'com.example.power'
                   minSdk 23
                   targetSdk 34
-                  versionCode 13
-                  versionName '1.12'
+                  versionCode 14
+                  versionName '1.13'
               }
           }
           EOF
@@ -80,8 +80,6 @@ jobs:
           import android.text.InputType;
           import android.widget.EditText;
           import android.graphics.Color;
-          import android.graphics.PorterDuff;
-          import android.graphics.PorterDuffColorFilter;
           import android.graphics.Typeface;
           import android.graphics.drawable.GradientDrawable;
           import android.media.AudioAttributes;
@@ -117,8 +115,6 @@ jobs:
               private LinearLayout root;
               private TextView value;
               private TextView status;
-              private final PorterDuffColorFilter skullFilter =
-                      new PorterDuffColorFilter(Color.RED, PorterDuff.Mode.MULTIPLY);
               private TextView button;
               private GradientDrawable buttonBg;
 
@@ -355,7 +351,7 @@ jobs:
                   } else {
                       if (power < 5000) {
                           value.setTextColor(Color.GREEN);
-                      } else if (power < 9000) {
+                      } else if (power < 10000) {
                           value.setTextColor(Color.YELLOW);
                       } else {
                           value.setTextColor(Color.RED);
@@ -368,11 +364,9 @@ jobs:
                   if (exploded) {
                       status.setTextColor(Color.RED);
                       status.setText("💥");
-                  } else if (power >= 9000) {
-                      status.setTextColor(Color.RED);
+                  } else if (power >= 10000) {
+                      status.setTextColor(Color.WHITE);
                       status.setText("💀");
-                      status.getPaint().setColorFilter(skullFilter);
-                      status.setShadowLayer(24, 0, 0, Color.RED);
                   } else if (power >= 5000) {
                       status.setTextColor(Color.YELLOW);
                       status.setText("КРУТО");
