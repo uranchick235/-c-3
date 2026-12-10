@@ -44,8 +44,8 @@ jobs:
                   applicationId 'com.example.power'
                   minSdk 23
                   targetSdk 34
-                  versionCode 9
-                  versionName '1.8'
+                  versionCode 10
+                  versionName '1.9'
               }
           }
           EOF
@@ -303,10 +303,10 @@ jobs:
                       status.setTextColor(Color.RED);
                       status.setText("💥");
                   } else if (power >= 9000) {
-                      status.setTextColor(Color.WHITE);
-                      status.setText("💀");
+                      status.setTextColor(Color.RED);
+                      status.setText("☠︎");
                   } else if (power >= 5000) {
-                      status.setTextColor(Color.rgb(255, 140, 0));
+                      status.setTextColor(Color.YELLOW);
                       status.setText("КРУТО");
                   } else if (power >= 2000) {
                       status.setTextColor(Color.GREEN);
