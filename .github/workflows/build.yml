@@ -44,8 +44,8 @@ jobs:
                   applicationId 'com.example.power'
                   minSdk 23
                   targetSdk 34
-                  versionCode 10
-                  versionName '1.9'
+                  versionCode 11
+                  versionName '1.10'
               }
           }
           EOF
@@ -294,8 +294,15 @@ jobs:
                       value.setTextColor(measuring && tick % 2 == 0 ? Color.WHITE : Color.RED);
                       value.setText("ЗАШКАЛЮЄ!!!");
                   } else {
-                      value.setTextColor(power < 4000 ? Color.GREEN
-                              : (power == 0 ? Color.WHITE : Color.YELLOW));
+                      if (power == 0) {
+                          value.setTextColor(Color.WHITE);
+                      } else if (power < 5000) {
+                          value.setTextColor(Color.GREEN);
+                      } else if (power < 9000) {
+                          value.setTextColor(Color.YELLOW);
+                      } else {
+                          value.setTextColor(Color.RED);
+                      }
                       value.setText(power + " Вт");
                   }
 
