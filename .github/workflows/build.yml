@@ -44,8 +44,8 @@ jobs:
                   applicationId 'com.example.power'
                   minSdk 23
                   targetSdk 34
-                  versionCode 12
-                  versionName '1.11'
+                  versionCode 13
+                  versionName '1.12'
               }
           }
           EOF
@@ -80,6 +80,8 @@ jobs:
           import android.text.InputType;
           import android.widget.EditText;
           import android.graphics.Color;
+          import android.graphics.PorterDuff;
+          import android.graphics.PorterDuffColorFilter;
           import android.graphics.Typeface;
           import android.graphics.drawable.GradientDrawable;
           import android.media.AudioAttributes;
@@ -115,6 +117,8 @@ jobs:
               private LinearLayout root;
               private TextView value;
               private TextView status;
+              private final PorterDuffColorFilter skullFilter =
+                      new PorterDuffColorFilter(Color.RED, PorterDuff.Mode.MULTIPLY);
               private TextView button;
               private GradientDrawable buttonBg;
 
@@ -349,9 +353,7 @@ jobs:
                       value.setTextColor(measuring && tick % 2 == 0 ? Color.WHITE : Color.RED);
                       value.setText("ЗАШКАЛЮЄ!!!");
                   } else {
-                      if (power == 0) {
-                          value.setTextColor(Color.WHITE);
-                      } else if (power < 5000) {
+                      if (power < 5000) {
                           value.setTextColor(Color.GREEN);
                       } else if (power < 9000) {
                           value.setTextColor(Color.YELLOW);
@@ -361,21 +363,24 @@ jobs:
                       value.setText(power + " Вт");
                   }
 
+                  status.getPaint().setColorFilter(null);
+                  status.setShadowLayer(0, 0, 0, Color.TRANSPARENT);
                   if (exploded) {
                       status.setTextColor(Color.RED);
                       status.setText("💥");
                   } else if (power >= 9000) {
                       status.setTextColor(Color.RED);
-                      status.setText("☠︎");
+                      status.setText("💀");
+                      status.getPaint().setColorFilter(skullFilter);
+                      status.setShadowLayer(24, 0, 0, Color.RED);
                   } else if (power >= 5000) {
                       status.setTextColor(Color.YELLOW);
                       status.setText("КРУТО");
-                  } else if (power >= 2000) {
+                  } else {
                       status.setTextColor(Color.GREEN);
                       status.setText("НОРМ");
-                  } else {
-                      status.setText(" ");
                   }
+                  status.invalidate();
               }
 
               private void showButtonIdle() {
