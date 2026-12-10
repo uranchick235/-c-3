@@ -44,8 +44,8 @@ jobs:
                   applicationId 'com.example.power'
                   minSdk 23
                   targetSdk 34
-                  versionCode 8
-                  versionName '1.7'
+                  versionCode 9
+                  versionName '1.8'
               }
           }
           EOF
@@ -96,7 +96,7 @@ jobs:
           import java.util.Random;
 
           public class MainActivity extends Activity {
-              private static final int MAX = 9999;
+              private static final int MAX = 20000;
               private static final int RATE = 22050;
               private static final int EXPLODE_MS = 10000;
               private static final int SPEAK_EVERY_MS = 6000;
