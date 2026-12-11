@@ -806,8 +806,8 @@ jobs:
                   applicationId 'com.example.power'
                   minSdk 23
                   targetSdk 34
-                  versionCode 15
-                  versionName '1.14'
+                  versionCode 16
+                  versionName '1.15'
               }
           }
           EOF
@@ -894,6 +894,9 @@ jobs:
               private int tapCount = 0;
               private int target = -1;
               private int animGoal = 0;
+              private int animStart = 0;
+              private int animI = 0;
+              private int animN = 1;
 
               private final Runnable holdStart = new Runnable() {
                   @Override
@@ -921,8 +924,8 @@ jobs:
               private final Runnable animate = new Runnable() {
                   @Override
                   public void run() {
-                      int diff = animGoal - power;
-                      if (Math.abs(diff) <= 5) {
+                      animI++;
+                      if (animI >= animN) {
                           power = animGoal;
                           soundPower = power;
                           render();
@@ -930,9 +933,9 @@ jobs:
                           if (power >= MAX) speak();
                           return;
                       }
-                      int step = (int) (diff * 0.15);
-                      if (step == 0) step = diff > 0 ? 1 : -1;
-                      power += step;
+                      double t = animI / (double) animN;
+                      double eased = t * t * (3 - 2 * t);
+                      power = animStart + (int) ((animGoal - animStart) * eased);
                       soundPower = power;
                       render();
                       handler.postDelayed(this, 40);
@@ -952,7 +955,7 @@ jobs:
                   public void run() {
                       tick++;
                       if (power < MAX) {
-                          power = Math.min(MAX, power + tick * 12 + random.nextInt(160));
+                          power = Math.min(MAX, power + tick * 4 + random.nextInt(40));
                       } else {
                           overflowMs += 60;
                           if (overflowMs >= EXPLODE_MS) {
@@ -1200,6 +1203,9 @@ jobs:
               private void applyTarget() {
                   if (target < 0 || exploded || measuring) return;
                   animGoal = Math.min(target, MAX);
+                  animStart = power;
+                  animI = 0;
+                  animN = Math.max(100, (int) (Math.abs(animGoal - animStart) * 300.0 / MAX));
                   handler.removeCallbacks(animate);
                   soundPower = power;
                   startSound();
